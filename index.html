@@ -1,0 +1,1047 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Control Room — Qualità & Progetti</title>
+  <link rel="manifest" href="manifest.json" />
+  <meta name="theme-color" content="#2563eb" id="meta-theme-color" />
+  <style>
+    :root {
+      --primary: #2563eb;
+      --primary-hover: #1d4ed8;
+      --bg: #0f172a;
+      --surface: #1e293b;
+      --surface-2: #334155;
+      --text: #f8fafc;
+      --text-muted: #94a3b8;
+      --border: #334155;
+      --danger: #ef4444;
+      --warning: #f59e0b;
+      --success: #10b981;
+      --radius: 12px;
+    }
+
+    body.light-mode {
+      --bg: #f1f5f9;
+      --surface: #ffffff;
+      --surface-2: #e2e8f0;
+      --text: #0f172a;
+      --text-muted: #475569;
+      --border: #cbd5e1;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+    body { background: var(--bg); color: var(--text); min-height: 100vh; padding-bottom: 80px; transition: background 0.2s, color 0.2s; }
+
+    header {
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      padding: 14px 18px;
+      position: sticky;
+      top: 0;
+      z-index: 50;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .brand { display: flex; align-items: center; gap: 10px; }
+    .brand-dot { width: 14px; height: 14px; border-radius: 50%; background: var(--primary); box-shadow: 0 0 10px var(--primary); }
+    .brand h1 { font-size: 1.15rem; font-weight: 700; }
+    .sync-badge { font-size: 0.72rem; padding: 3px 8px; border-radius: 99px; background: var(--surface-2); color: var(--text-muted); }
+    .sync-badge.online { background: rgba(16, 185, 129, 0.2); color: var(--success); }
+
+    .shift-box {
+      display: flex;
+      align-items: center;
+      background: var(--bg);
+      padding: 4px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      gap: 4px;
+    }
+    .shift-btn {
+      border: none;
+      background: transparent;
+      color: var(--text-muted);
+      padding: 6px 12px;
+      border-radius: 7px;
+      font-size: 0.82rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: 0.2s;
+    }
+    .shift-btn.active { background: var(--primary); color: #fff; }
+
+    #alert-banner {
+      display: none;
+      background: linear-gradient(90deg, #b91c1c, #dc2626);
+      color: #fff;
+      padding: 12px 18px;
+      font-size: 0.9rem;
+      font-weight: 600;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      animation: pulseBg 2s infinite;
+    }
+    @keyframes pulseBg { 0%, 100% { opacity: 1; } 50% { opacity: 0.88; } }
+
+    .container { max-width: 1280px; margin: 0 auto; padding: 16px; }
+    .quick-inbox {
+      display: flex;
+      gap: 8px;
+      margin-bottom: 16px;
+      background: var(--surface);
+      padding: 10px;
+      border-radius: var(--radius);
+      border: 1px solid var(--border);
+      flex-wrap: wrap;
+    }
+    .quick-inbox input, .quick-inbox select {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      color: var(--text);
+      padding: 10px 12px;
+      border-radius: 8px;
+      font-size: 0.9rem;
+    }
+    .quick-inbox input { flex: 1; min-width: 180px; }
+
+    .btn {
+      background: var(--primary);
+      color: #fff;
+      border: none;
+      padding: 9px 14px;
+      border-radius: 8px;
+      font-weight: 600;
+      font-size: 0.85rem;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      transition: 0.15s;
+    }
+    .btn:hover { opacity: 0.92; }
+    .btn-sm { padding: 5px 10px; font-size: 0.78rem; }
+    .btn-outline { background: transparent; border: 1px solid var(--border); color: var(--text); }
+    .btn-danger { background: var(--danger); }
+    .btn-success { background: var(--success); }
+
+    .nav-tabs {
+      display: flex;
+      gap: 8px;
+      overflow-x: auto;
+      padding-bottom: 8px;
+      margin-bottom: 16px;
+      border-bottom: 1px solid var(--border);
+    }
+    .tab-btn {
+      background: var(--surface);
+      color: var(--text-muted);
+      border: 1px solid var(--border);
+      padding: 9px 15px;
+      border-radius: 9px;
+      font-weight: 600;
+      font-size: 0.85rem;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+    .tab-btn.active { background: var(--primary); color: #fff; border-color: var(--primary); }
+
+    .view-section { display: none; }
+    .view-section.active { display: block; }
+
+    .filters { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 16px; align-items: center; }
+    .chip {
+      padding: 6px 12px;
+      border-radius: 99px;
+      font-size: 0.8rem;
+      font-weight: 600;
+      cursor: pointer;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text);
+    }
+    .chip.active { outline: 2px solid var(--primary); }
+
+    .kanban-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(270px, 1fr));
+      gap: 14px;
+    }
+    .kanban-col {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 12px;
+      min-height: 320px;
+    }
+    .col-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 12px;
+      font-weight: 700;
+      font-size: 0.92rem;
+    }
+    .badge-count { background: var(--surface-2); padding: 2px 8px; border-radius: 99px; font-size: 0.75rem; }
+
+    .task-card {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-left: 4px solid var(--primary);
+      border-radius: 9px;
+      padding: 11px;
+      margin-bottom: 10px;
+    }
+    .task-meta { display: flex; flex-wrap: wrap; gap: 5px; margin-bottom: 6px; }
+    .tag { font-size: 0.7rem; padding: 2px 7px; border-radius: 5px; font-weight: 700; color: #fff; }
+    .tag-site { background: var(--surface-2); color: var(--text); }
+    .task-title { font-size: 0.9rem; font-weight: 600; margin-bottom: 5px; line-height: 1.35; }
+    .task-desc { font-size: 0.8rem; color: var(--text-muted); margin-bottom: 9px; line-height: 1.35; }
+    .task-actions { display: flex; justify-content: space-between; align-items: center; gap: 6px; flex-wrap: wrap; }
+    .task-actions select { background: var(--surface); color: var(--text); border: 1px solid var(--border); border-radius: 6px; padding: 4px 6px; font-size: 0.75rem; }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 16px;
+      margin-bottom: 16px;
+    }
+    .card h3 { font-size: 1rem; margin-bottom: 12px; }
+    .form-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(185px, 1fr)); gap: 10px; margin-bottom: 12px; }
+    .form-group { display: flex; flex-direction: column; gap: 4px; }
+    .form-group label { font-size: 0.78rem; color: var(--text-muted); font-weight: 600; }
+    input, select, textarea {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      color: var(--text);
+      padding: 9px 11px;
+      border-radius: 8px;
+      font-size: 0.88rem;
+    }
+    textarea { min-height: 90px; resize: vertical; }
+
+    .table-wrap { overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; font-size: 0.85rem; }
+    th, td { text-align: left; padding: 10px; border-bottom: 1px solid var(--border); }
+    th { color: var(--text-muted); font-size: 0.78rem; text-transform: uppercase; }
+    .due-today { color: var(--danger); font-weight: 700; }
+    .due-ok { color: var(--success); font-weight: 600; }
+    .time-badge {
+      display: inline-block;
+      background: var(--surface-2);
+      padding: 2px 7px;
+      border-radius: 6px;
+      font-size: 0.78rem;
+      font-weight: 600;
+      margin-left: 4px;
+    }
+
+    .ps-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 14px; }
+
+    .proj-row { display: flex; gap: 8px; align-items: center; margin-bottom: 8px; flex-wrap: wrap; }
+    .proj-row input[type="color"] { width: 42px; height: 38px; padding: 2px; cursor: pointer; }
+
+    /* Modal Modifica Promemoria */
+    .modal-backdrop {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.72);
+      z-index: 100;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+    }
+    .modal-backdrop.open { display: flex; }
+    .modal-box {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 20px;
+      width: 100%;
+      max-width: 500px;
+    }
+    .modal-box h3 { margin-bottom: 14px; font-size: 1.05rem; }
+  </style>
+</head>
+<body>
+
+<header>
+  <div class="brand">
+    <div class="brand-dot"></div>
+    <h1 id="app-title-display">Control Room Qualità</h1>
+    <span id="sync-status" class="sync-badge">Locale (Offline Pronto)</span>
+  </div>
+
+  <div style="display:flex; gap:10px; align-items:center; flex-wrap:wrap;">
+    <div class="shift-box" title="Imposta l'orario di default dei nuovi promemoria in base al turno">
+      <button class="shift-btn active" id="btn-shift-morning" onclick="setShift('morning')">☀️ Mattina (06-14)</button>
+      <button class="shift-btn" id="btn-shift-afternoon" onclick="setShift('afternoon')">🌙 Pomeriggio (14-22)</button>
+    </div>
+    <button class="btn btn-outline btn-sm" onclick="testAlarmSound()">🔔 Test Suono</button>
+  </div>
+</header>
+
+<div id="alert-banner">
+  <span id="alert-banner-text">⚠️ Hai prove o scadenze previste oggi!</span>
+  <button class="btn btn-sm" style="background:#fff; color:#b91c1c;" onclick="switchTab('alerts')">Vedi Scadenze</button>
+</div>
+
+<div class="container">
+  <div class="quick-inbox">
+    <input type="text" id="quick-text" placeholder="⚡ Idee / Richieste al volo del capo..." onkeydown="if(event.key==='Enter') addQuickTask()" />
+    <select id="quick-project"></select>
+    <select id="quick-site">
+      <option value="Tutte le sedi">Tutte le sedi</option>
+      <option value="ITA - Pomigliano">ITA - Pomigliano</option>
+      <option value="ITA - Montaguto">ITA - Montaguto</option>
+      <option value="USA - Chattanooga">USA - Chattanooga</option>
+      <option value="BUL - Bulgaria">BUL - Bulgaria</option>
+    </select>
+    <button class="btn" onclick="addQuickTask()">+ Aggiungi</button>
+  </div>
+
+  <div class="nav-tabs">
+    <button class="tab-btn active" data-tab="kanban" onclick="switchTab('kanban')">📋 Board Progetti</button>
+    <button class="tab-btn" data-tab="alerts" onclick="switchTab('alerts')">⏰ Scadenzario & Alert</button>
+    <button class="tab-btn" data-tab="x1" onclick="switchTab('x1')">🧪 Lotti X1 (+60gg)</button>
+    <button class="tab-btn" data-tab="ps" onclick="switchTab('ps')">🔍 Problem Solving NC</button>
+    <button class="tab-btn" data-tab="settings" onclick="switchTab('settings')">🎨 Personalizza & Sync</button>
+  </div>
+
+  <!-- 1. KANBAN -->
+  <section id="tab-kanban" class="view-section active">
+    <div class="filters" id="project-filters"></div>
+    <div class="kanban-grid">
+      <div class="kanban-col">
+        <div class="col-header"><span>📥 Da Fare / Richieste</span><span class="badge-count" id="cnt-todo">0</span></div>
+        <div id="col-todo"></div>
+      </div>
+      <div class="kanban-col">
+        <div class="col-header"><span>⚙️ In Lavorazione</span><span class="badge-count" id="cnt-doing">0</span></div>
+        <div id="col-doing"></div>
+      </div>
+      <div class="kanban-col">
+        <div class="col-header"><span>🧪 In Test / Attesa Dati</span><span class="badge-count" id="cnt-test">0</span></div>
+        <div id="col-test"></div>
+      </div>
+      <div class="kanban-col">
+        <div class="col-header"><span>✅ Completato</span><span class="badge-count" id="cnt-done">0</span></div>
+        <div id="col-done"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 2. SCADENZARIO & ALERT -->
+  <section id="tab-alerts" class="view-section">
+    <div class="card">
+      <h3>➕ Nuova Prova / Promemoria Ricorrente</h3>
+      <p style="font-size:0.82rem; color:var(--text-muted); margin-bottom:12px;">
+        Scegli liberamente data e <strong>orario esatto</strong> del promemoria (preimpostato sul tuo turno attuale <strong id="active-shift-time-label">08:30</strong>, modificabile anche dopo in qualsiasi momento).
+      </p>
+      <div class="form-grid">
+        <div class="form-group">
+          <label>Cosa devi fare / controllare</label>
+          <input type="text" id="al-title" placeholder="Es. Verifica inserimenti Portale Qualità" />
+        </div>
+        <div class="form-group">
+          <label>Progetto</label>
+          <select id="al-project"></select>
+        </div>
+        <div class="form-group">
+          <label>Frequenza</label>
+          <select id="al-freq">
+            <option value="daily">Ogni Giorno</option>
+            <option value="weekly">Ogni Settimana (+7 gg)</option>
+            <option value="monthly">Ogni Mese (+30 gg)</option>
+            <option value="once">Data Singola</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label>Prossima Scadenza</label>
+          <input type="date" id="al-date" />
+        </div>
+        <div class="form-group">
+          <label>Orario Avviso</label>
+          <input type="time" id="al-time" />
+        </div>
+      </div>
+      <button class="btn" onclick="addAlert()">💾 Salva Promemoria</button>
+    </div>
+
+    <div class="card">
+      <h3>📅 Prove e Controlli Programmati</h3>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Attività</th>
+              <th>Progetto</th>
+              <th>Frequenza</th>
+              <th>Scadenza & Orario</th>
+              <th>Azioni</th>
+            </tr>
+          </thead>
+          <tbody id="alerts-tbody"></tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <!-- 3. TRACKER LOTTI X1 -->
+  <section id="tab-x1" class="view-section">
+    <div class="card">
+      <h3>🧪 Registra Nuovo Lotto X1 nel Castelletto (Riposo 2 Mesi / +60gg)</h3>
+      <div class="form-grid">
+        <div class="form-group">
+          <label>Codice / Nome Lotto</label>
+          <input type="text" id="x1-code" placeholder="Es. Lotto Dicembre 2026 - 10 pz" />
+        </div>
+        <div class="form-group">
+          <label>Quantità Pezzi</label>
+          <input type="number" id="x1-qty" value="10" />
+        </div>
+        <div class="form-group">
+          <label>Data Messa a Riposo</label>
+          <input type="date" id="x1-start" />
+        </div>
+        <div class="form-group">
+          <label>Media Sgancio Iniziale (N / kg)</label>
+          <input type="text" id="x1-val0" placeholder="Es. 42.5 N (registrato su portale)" />
+        </div>
+      </div>
+      <button class="btn" onclick="addX1Lot()">➕ Aggiungi Lotto X1</button>
+    </div>
+
+    <div class="card">
+      <h3>📊 Lotti X1 in Monitoraggio</h3>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Lotto</th>
+              <th>Q.tà</th>
+              <th>Inizio Riposo</th>
+              <th>Scarico Castelletto (+60gg)</th>
+              <th>Sgancio T0 → T60</th>
+              <th>Azioni</th>
+            </tr>
+          </thead>
+          <tbody id="x1-tbody"></tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <!-- 4. PROBLEM SOLVING NC -->
+  <section id="tab-ps" class="view-section">
+    <div class="card">
+      <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:12px;">
+        <h3>🔍 Dossier Problem Solving — Non Conformità Aziendale</h3>
+        <button class="btn btn-sm" onclick="savePS()">💾 Salva Scheda NC</button>
+      </div>
+      <div class="ps-grid">
+        <div class="form-group">
+          <label>1. Descrizione Problema (Cosa, Dove, Quando, Quanti pz)</label>
+          <textarea id="ps-desc" placeholder="Descrivi la NC scelta con il capo..."></textarea>
+        </div>
+        <div class="form-group">
+          <label>2. Analisi Cause & 5 Perché (I tuoi ragionamenti)</label>
+          <textarea id="ps-causes" placeholder="1° Perché... 2° Perché..."></textarea>
+        </div>
+        <div class="form-group">
+          <label>3. Dati da Raccogliere nel Portale Qualità</label>
+          <textarea id="ps-data" placeholder="Quali misure/test hai impostato nella sezione NC del portale?"></textarea>
+        </div>
+        <div class="form-group">
+          <label>4. Azioni Correttive & Verifica Efficacia</label>
+          <textarea id="ps-actions" placeholder="Contromisure applicate e risultati ottenuti..."></textarea>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 5. PERSONALIZZA & SYNC -->
+  <section id="tab-settings" class="view-section">
+    <div class="card">
+      <h3>🎨 Personalizza Aspetto, Nomi e Orari Default Turno</h3>
+      <div class="form-grid">
+        <div class="form-group">
+          <label>Nome della tua App</label>
+          <input type="text" id="set-app-name" />
+        </div>
+        <div class="form-group">
+          <label>Colore Principale Tema</label>
+          <input type="color" id="set-primary-color" style="height:40px; width:100%;" />
+        </div>
+        <div class="form-group">
+          <label>Tema Sfondo</label>
+          <select id="set-theme-mode">
+            <option value="dark">Scuro (Riposante)</option>
+            <option value="light">Chiaro (Alta luminosità reparto)</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label>Ora Default Turno Mattina (06-14)</label>
+          <input type="time" id="set-time-morning" />
+        </div>
+        <div class="form-group">
+          <label>Ora Default Turno Pomeriggio (14-22)</label>
+          <input type="time" id="set-time-afternoon" />
+        </div>
+      </div>
+
+      <h4 style="margin: 14px 0 8px; font-size:0.9rem;">Progetti e Colori Etichette</h4>
+      <div id="projects-editor"></div>
+      <div style="display:flex; gap:8px; margin-top:10px; flex-wrap:wrap;">
+        <button class="btn btn-outline btn-sm" onclick="addNewProjectRow()">+ Nuovo Progetto</button>
+        <button class="btn" onclick="saveSettings()">💾 Salva Personalizzazioni</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <h3>☁️ Sincronizzazione Gratuita PC ↔ Telefono (Firebase Cloud)</h3>
+      <p style="font-size:0.82rem; color:var(--text-muted); margin-bottom:10px;">
+        Incolla qui la configurazione JSON del tuo progetto gratuito Firebase per sincronizzare automaticamente PC e smartphone in tempo reale.
+      </p>
+      <div class="form-group" style="margin-bottom:10px;">
+        <label>Codice firebaseConfig (JSON)</label>
+        <textarea id="firebase-config-input" placeholder='{"apiKey": "...", "authDomain": "...", "projectId": "..."}'></textarea>
+      </div>
+      <div style="display:flex; gap:8px; flex-wrap:wrap;">
+        <button class="btn" onclick="saveFirebaseConfig()">🔗 Connetti Cloud</button>
+        <button class="btn btn-outline" onclick="exportBackupJSON()">⬇️ Esporta Backup JSON</button>
+        <label class="btn btn-outline" style="cursor:pointer;">
+          ⬆️ Importa JSON <input type="file" accept=".json" style="display:none;" onchange="importBackupJSON(event)" />
+        </label>
+      </div>
+    </div>
+  </section>
+</div>
+
+<!-- MODALE MODIFICA PROMEMORIA -->
+<div class="modal-backdrop" id="edit-alert-modal" onclick="if(event.target===this) closeEditAlertModal()">
+  <div class="modal-box">
+    <h3>✏️ Modifica Promemoria & Orario</h3>
+    <input type="hidden" id="edit-al-id" />
+    <div class="form-grid">
+      <div class="form-group" style="grid-column: 1 / -1;">
+        <label>Attività</label>
+        <input type="text" id="edit-al-title" />
+      </div>
+      <div class="form-group">
+        <label>Progetto</label>
+        <select id="edit-al-project"></select>
+      </div>
+      <div class="form-group">
+        <label>Frequenza</label>
+        <select id="edit-al-freq">
+          <option value="daily">Ogni Giorno</option>
+          <option value="weekly">Ogni Settimana (+7 gg)</option>
+          <option value="monthly">Ogni Mese (+30 gg)</option>
+          <option value="once">Data Singola</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label>Data Scadenza</label>
+        <input type="date" id="edit-al-date" />
+      </div>
+      <div class="form-group">
+        <label>Orario Avviso</label>
+        <input type="time" id="edit-al-time" />
+      </div>
+    </div>
+    <div style="display:flex; justify-content:flex-end; gap:8px; margin-top:14px;">
+      <button class="btn btn-outline" onclick="closeEditAlertModal()">Annulla</button>
+      <button class="btn" onclick="saveEditedAlert()">💾 Salva Modifiche</button>
+    </div>
+  </div>
+</div>
+
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+
+<script>
+  const todayISO = () => new Date().toISOString().split('T')[0];
+  const addDaysISO = (dateStr, days) => {
+    const d = new Date(dateStr + 'T12:00:00');
+    d.setDate(d.getDate() + days);
+    return d.toISOString().split('T')[0];
+  };
+
+  const defaultState = {
+    settings: {
+      appName: 'Control Room Qualità',
+      primaryColor: '#2563eb',
+      themeMode: 'dark',
+      shift: 'morning',
+      morningTime: '08:30',
+      afternoonTime: '16:00'
+    },
+    projects: [
+      { id: 'p_io', name: 'Sito I.O.', color: '#2563eb' },
+      { id: 'p_pq', name: 'Portale Qualità', color: '#10b981' },
+      { id: 'p_au', name: 'Audit System', color: '#f59e0b' },
+      { id: 'p_nc', name: 'Problem Solving NC', color: '#ef4444' }
+    ],
+    tasks: [
+      { id: 't1', projectId: 'p_io', site: 'Tutte le sedi', status: 'todo', title: 'Messa online e internazionalizzazione Sito I.O.', desc: 'Rendere il portale accessibile online per gli stabilimenti esteri.' },
+      { id: 't2', projectId: 'p_io', site: 'Tutte le sedi', status: 'todo', title: 'Caricamento I.O. delle 4 sedi (Pomigliano, Montaguto, Chattanooga, Bulgaria)', desc: 'Strutturare archivio e contenuti per stabilimento.' },
+      { id: 't3', projectId: 'p_io', site: 'Tutte le sedi', status: 'doing', title: 'Sezione "Registra Lavoro" con login vincolato per sede', desc: 'Navigazione libera I.O., accesso scrittura lotto/quantità filtrato su sede utente.' },
+      { id: 't4', projectId: 'p_io', site: 'ITA - Pomigliano', status: 'todo', title: 'Produzione video per analisi Tempi & Metodi (BasicMOST)', desc: 'Riprese pulite delle fasi operative per scomposizione movimenti.' },
+      { id: 't5', projectId: 'p_pq', site: 'ITA - Pomigliano', status: 'doing', title: 'Creazione nuova sezione "NC" per test particolari', desc: 'Struttura dedicata alle prove speciali fuori routine.' },
+      { id: 't6', projectId: 'p_pq', site: 'ITA - Pomigliano', status: 'test', title: 'Piano raccolta dati X1 (sgancio dinamometro + riposo 2 mesi castelletto)', desc: 'Partenza Dicembre (10 pz) + 5/10 pz mensili. Primi dati consolidati a Febbraio.' },
+      { id: 't7', projectId: 'p_nc', site: 'ITA - Pomigliano', status: 'todo', title: 'Studio NC reale aziendale e creazione raccolta dati dedicata', desc: 'Analisi causa radice + monitoraggio su Portale Qualità.' },
+      { id: 't8', projectId: 'p_au', site: 'USA - Chattanooga', status: 'done', title: 'Sistema bilingue audit Chattanooga / Pomigliano con storico', desc: 'Baseline attiva e funzionante.' }
+    ],
+    alerts: [
+      { id: 'a1', title: 'Controllo inserimenti e stato prove Portale Qualità', projectId: 'p_pq', freq: 'daily', nextDate: todayISO(), time: '08:30' },
+      { id: 'a2', title: 'Prelievo mensile campioni X1 + test sgancio dinamometro', projectId: 'p_pq', freq: 'monthly', nextDate: todayISO(), time: '09:00' }
+    ],
+    x1Lots: [
+      { id: 'x1_1', code: 'Lotto Dicembre 2026 (Avvio)', qty: 10, startDate: todayISO(), endDate: addDaysISO(todayISO(), 60), val0: 'Da rilevare', val60: 'In attesa' }
+    ],
+    ps: { desc: '', causes: '', data: '', actions: '' }
+  };
+
+  let state = JSON.parse(localStorage.getItem('cr_state_v1')) || defaultState;
+  let currentFilter = 'ALL';
+  let db = null;
+
+  function saveState(skipCloud = false) {
+    localStorage.setItem('cr_state_v1', JSON.stringify(state));
+    if (!skipCloud && db) {
+      db.collection('control_room').doc('main_data').set(state).catch(console.error);
+    }
+    renderAll();
+  }
+
+  function testAlarmSound() {
+    try {
+      const ctx = new (window.AudioContext || window.webkitAudioContext)();
+      [523.25, 659.25, 783.99].forEach((freq, i) => {
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.frequency.value = freq;
+        osc.type = 'sine';
+        gain.gain.setValueAtTime(0.15, ctx.currentTime + i * 0.15);
+        gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + i * 0.15 + 0.35);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(ctx.currentTime + i * 0.15);
+        osc.stop(ctx.currentTime + i * 0.15 + 0.35);
+      });
+    } catch (e) {}
+  }
+
+  function downloadICS(title, dateStr, timeStr, desc = '') {
+    const cleanDate = dateStr.replace(/-/g, '');
+    const cleanTime = (timeStr || '08:30').replace(':', '') + '00';
+    const ics = [
+      'BEGIN:VCALENDAR',
+      'VERSION:2.0',
+      'PRODID:-//ControlRoom//Qualita//IT',
+      'BEGIN:VEVENT',
+      `UID:${Date.now()}@controlroom.local`,
+      `DTSTAMP:${cleanDate}T${cleanTime}`,
+      `DTSTART:${cleanDate}T${cleanTime}`,
+      `DTEND:${cleanDate}T${cleanTime}`,
+      `SUMMARY:🔔 ${title}`,
+      `DESCRIPTION:${desc || 'Promemoria automatico Control Room'}`,
+      'BEGIN:VALARM',
+      'TRIGGER:-PT0M',
+      'ACTION:DISPLAY',
+      `DESCRIPTION:${title}`,
+      'END:VALARM',
+      'END:VEVENT',
+      'END:VCALENDAR'
+    ].join('\r\n');
+
+    const blob = new Blob([ics], { type: 'text/calendar;charset=utf-8' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = `Sveglia_${title.slice(0, 20).replace(/\s+/g, '_')}.ics`;
+    a.click();
+  }
+
+  function getActiveShiftTime() {
+    return state.settings.shift === 'morning' ? state.settings.morningTime : state.settings.afternoonTime;
+  }
+
+  function setShift(shift) {
+    state.settings.shift = shift;
+    document.getElementById('al-time').value = getActiveShiftTime();
+    saveState();
+  }
+
+  function switchTab(tabName) {
+    document.querySelectorAll('.tab-btn').forEach(b => b.classList.toggle('active', b.dataset.tab === tabName));
+    document.querySelectorAll('.view-section').forEach(s => s.classList.toggle('active', s.id === 'tab-' + tabName));
+  }
+
+  function addQuickTask() {
+    const input = document.getElementById('quick-text');
+    const title = input.value.trim();
+    if (!title) return;
+    state.tasks.unshift({
+      id: 't_' + Date.now(),
+      projectId: document.getElementById('quick-project').value,
+      site: document.getElementById('quick-site').value,
+      status: 'todo',
+      title,
+      desc: 'Inserito da Inbox rapida'
+    });
+    input.value = '';
+    saveState();
+  }
+
+  function moveTask(id, newStatus) {
+    const t = state.tasks.find(x => x.id === id);
+    if (t) { t.status = newStatus; saveState(); }
+  }
+
+  function deleteTask(id) {
+    if (!confirm('Eliminare questa scheda?')) return;
+    state.tasks = state.tasks.filter(x => x.id !== id);
+    saveState();
+  }
+
+  // ALERTS CON ORARIO PERSONALIZZATO E MODIFICA
+  function addAlert() {
+    const title = document.getElementById('al-title').value.trim();
+    const date = document.getElementById('al-date').value || todayISO();
+    const time = document.getElementById('al-time').value || getActiveShiftTime();
+    if (!title) return;
+    state.alerts.push({
+      id: 'a_' + Date.now(),
+      title,
+      projectId: document.getElementById('al-project').value,
+      freq: document.getElementById('al-freq').value,
+      nextDate: date,
+      time
+    });
+    document.getElementById('al-title').value = '';
+    saveState();
+  }
+
+  function openEditAlertModal(id) {
+    const al = state.alerts.find(x => x.id === id);
+    if (!al) return;
+    document.getElementById('edit-al-id').value = al.id;
+    document.getElementById('edit-al-title').value = al.title;
+    document.getElementById('edit-al-project').value = al.projectId;
+    document.getElementById('edit-al-freq').value = al.freq;
+    document.getElementById('edit-al-date').value = al.nextDate;
+    document.getElementById('edit-al-time').value = al.time || getActiveShiftTime();
+    document.getElementById('edit-alert-modal').classList.add('open');
+  }
+
+  function closeEditAlertModal() {
+    document.getElementById('edit-alert-modal').classList.remove('open');
+  }
+
+  function saveEditedAlert() {
+    const id = document.getElementById('edit-al-id').value;
+    const al = state.alerts.find(x => x.id === id);
+    if (!al) return;
+    const newTitle = document.getElementById('edit-al-title').value.trim();
+    if (!newTitle) return alert('Inserisci un titolo per il promemoria.');
+    al.title = newTitle;
+    al.projectId = document.getElementById('edit-al-project').value;
+    al.freq = document.getElementById('edit-al-freq').value;
+    al.nextDate = document.getElementById('edit-al-date').value || todayISO();
+    al.time = document.getElementById('edit-al-time').value || getActiveShiftTime();
+    closeEditAlertModal();
+    saveState();
+  }
+
+  function completeAlert(id) {
+    const al = state.alerts.find(x => x.id === id);
+    if (!al) return;
+    if (al.freq === 'daily') al.nextDate = addDaysISO(todayISO(), 1);
+    else if (al.freq === 'weekly') al.nextDate = addDaysISO(todayISO(), 7);
+    else if (al.freq === 'monthly') al.nextDate = addDaysISO(todayISO(), 30);
+    else state.alerts = state.alerts.filter(x => x.id !== id);
+    saveState();
+  }
+
+  function deleteAlert(id) {
+    state.alerts = state.alerts.filter(x => x.id !== id);
+    saveState();
+  }
+
+  // LOTTI X1
+  function addX1Lot() {
+    const code = document.getElementById('x1-code').value.trim();
+    const startDate = document.getElementById('x1-start').value || todayISO();
+    if (!code) return;
+    state.x1Lots.unshift({
+      id: 'x1_' + Date.now(),
+      code,
+      qty: Number(document.getElementById('x1-qty').value) || 10,
+      startDate,
+      endDate: addDaysISO(startDate, 60),
+      val0: document.getElementById('x1-val0').value || 'Registrato',
+      val60: 'In riposo'
+    });
+    document.getElementById('x1-code').value = '';
+    document.getElementById('x1-val0').value = '';
+    saveState();
+  }
+
+  function updateX1Final(id) {
+    const lot = state.x1Lots.find(x => x.id === id);
+    if (!lot) return;
+    const val = prompt('Inserisci risultato medio sgancio dopo 2 mesi (T60):', lot.val60);
+    if (val !== null) { lot.val60 = val; saveState(); }
+  }
+
+  function deleteX1(id) {
+    state.x1Lots = state.x1Lots.filter(x => x.id !== id);
+    saveState();
+  }
+
+  // PROBLEM SOLVING
+  function savePS() {
+    state.ps = {
+      desc: document.getElementById('ps-desc').value,
+      causes: document.getElementById('ps-causes').value,
+      data: document.getElementById('ps-data').value,
+      actions: document.getElementById('ps-actions').value
+    };
+    saveState();
+    alert('Scheda Problem Solving salvata!');
+  }
+
+  // PERSONALIZZAZIONE
+  function addNewProjectRow() {
+    state.projects.push({ id: 'p_' + Date.now(), name: 'Nuovo Progetto', color: '#8b5cf6' });
+    renderSettings();
+  }
+
+  function removeProject(idx) {
+    if (state.projects.length <= 1) return alert('Deve rimanere almeno un progetto.');
+    state.projects.splice(idx, 1);
+    renderSettings();
+  }
+
+  function saveSettings() {
+    state.settings.appName = document.getElementById('set-app-name').value || 'Control Room';
+    state.settings.primaryColor = document.getElementById('set-primary-color').value;
+    state.settings.themeMode = document.getElementById('set-theme-mode').value;
+    state.settings.morningTime = document.getElementById('set-time-morning').value || '08:30';
+    state.settings.afternoonTime = document.getElementById('set-time-afternoon').value || '16:00';
+
+    document.querySelectorAll('.proj-edit-row').forEach((row, idx) => {
+      state.projects[idx].name = row.querySelector('.p-name').value || 'Progetto';
+      state.projects[idx].color = row.querySelector('.p-color').value;
+    });
+    document.getElementById('al-time').value = getActiveShiftTime();
+    saveState();
+    alert('Personalizzazioni salvate!');
+  }
+
+  // FIREBASE & BACKUP
+  function initFirebase() {
+    const raw = localStorage.getItem('cr_firebase_cfg');
+    if (!raw) return;
+    try {
+      const cfg = JSON.parse(raw);
+      if (!firebase.apps.length) firebase.initializeApp(cfg);
+      db = firebase.firestore();
+      const badge = document.getElementById('sync-status');
+      badge.textContent = '☁️ Cloud Sincronizzato';
+      badge.classList.add('online');
+
+      db.collection('control_room').doc('main_data').onSnapshot((doc) => {
+        if (doc.exists) {
+          state = doc.data();
+          localStorage.setItem('cr_state_v1', JSON.stringify(state));
+          renderAll();
+        } else {
+          saveState();
+        }
+      });
+    } catch (e) {
+      console.error('Errore Firebase:', e);
+    }
+  }
+
+  function saveFirebaseConfig() {
+    const raw = document.getElementById('firebase-config-input').value.trim();
+    try {
+      JSON.parse(raw);
+      localStorage.setItem('cr_firebase_cfg', raw);
+      initFirebase();
+      alert('Configurazione Firebase salvata e connessa!');
+    } catch (e) {
+      alert('Formato JSON non valido. Controlla le parentesi graffe e le virgolette.');
+    }
+  }
+
+  function exportBackupJSON() {
+    const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = `Backup_ControlRoom_${todayISO()}.json`;
+    a.click();
+  }
+
+  function importBackupJSON(e) {
+    const file = e.target.files[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = (ev) => {
+      try {
+        state = JSON.parse(ev.target.result);
+        saveState();
+        alert('Backup importato con successo!');
+      } catch (err) { alert('File non valido'); }
+    };
+    reader.readAsText(file);
+  }
+
+  // RENDERING GENERALE
+  function renderAll() {
+    document.documentElement.style.setProperty('--primary', state.settings.primaryColor);
+    document.getElementById('meta-theme-color').content = state.settings.primaryColor;
+    document.body.classList.toggle('light-mode', state.settings.themeMode === 'light');
+    document.getElementById('app-title-display').textContent = state.settings.appName;
+    document.getElementById('btn-shift-morning').classList.toggle('active', state.settings.shift === 'morning');
+    document.getElementById('btn-shift-afternoon').classList.toggle('active', state.settings.shift === 'afternoon');
+    document.getElementById('active-shift-time-label').textContent = getActiveShiftTime();
+
+    const projOptions = state.projects.map(p => `<option value="${p.id}">${p.name}</option>`).join('');
+    document.getElementById('quick-project').innerHTML = projOptions;
+    document.getElementById('al-project').innerHTML = projOptions;
+    document.getElementById('edit-al-project').innerHTML = projOptions;
+
+    const filtersHTML = [`<span class="chip ${currentFilter === 'ALL' ? 'active' : ''}" onclick="currentFilter='ALL';renderAll()">Tutti (${state.tasks.length})</span>`]
+      .concat(state.projects.map(p => {
+        const count = state.tasks.filter(t => t.projectId === p.id).length;
+        return `<span class="chip ${currentFilter === p.id ? 'active' : ''}" style="border-left:4px solid ${p.color}" onclick="currentFilter='${p.id}';renderAll()">${p.name} (${count})</span>`;
+      })).join('');
+    document.getElementById('project-filters').innerHTML = filtersHTML;
+
+    const statuses = ['todo', 'doing', 'test', 'done'];
+    statuses.forEach(st => {
+      const items = state.tasks.filter(t => t.status === st && (currentFilter === 'ALL' || t.projectId === currentFilter));
+      document.getElementById('cnt-' + st).textContent = items.length;
+      document.getElementById('col-' + st).innerHTML = items.map(t => {
+        const proj = state.projects.find(p => p.id === t.projectId) || { name: 'Altro', color: '#64748b' };
+        return `
+          <div class="task-card" style="border-left-color:${proj.color}">
+            <div class="task-meta">
+              <span class="tag" style="background:${proj.color}">${proj.name}</span>
+              <span class="tag tag-site">${t.site}</span>
+            </div>
+            <div class="task-title">${t.title}</div>
+            ${t.desc ? `<div class="task-desc">${t.desc}</div>` : ''}
+            <div class="task-actions">
+              <select onchange="moveTask('${t.id}', this.value)">
+                <option value="todo" ${t.status==='todo'?'selected':''}>📥 Da fare</option>
+                <option value="doing" ${t.status==='doing'?'selected':''}>⚙️ In corso</option>
+                <option value="test" ${t.status==='test'?'selected':''}>🧪 In test</option>
+                <option value="done" ${t.status==='done'?'selected':''}>✅ Fatto</option>
+              </select>
+              <button class="btn btn-outline btn-sm" onclick="deleteTask('${t.id}')">🗑️</button>
+            </div>
+          </div>`;
+      }).join('');
+    });
+
+    const today = todayISO();
+    const defaultShiftTime = getActiveShiftTime();
+    let dueCount = 0;
+    const freqMap = { daily: 'Ogni giorno', weekly: 'Settimanale', monthly: 'Mensile', once: 'Singola' };
+
+    document.getElementById('alerts-tbody').innerHTML = state.alerts.map(al => {
+      const proj = state.projects.find(p => p.id === al.projectId) || { name: 'Generale', color: '#64748b' };
+      const isDue = al.nextDate <= today;
+      const alTime = al.time || defaultShiftTime;
+      if (isDue) dueCount++;
+      return `
+        <tr>
+          <td><strong>${al.title}</strong></td>
+          <td><span class="tag" style="background:${proj.color}">${proj.name}</span></td>
+          <td>${freqMap[al.freq] || al.freq}</td>
+          <td class="${isDue ? 'due-today' : 'due-ok'}">
+            ${al.nextDate} <span class="time-badge">⏰ ${alTime}</span> ${isDue ? '⚠️' : ''}
+          </td>
+          <td style="display:flex; gap:5px; flex-wrap:wrap;">
+            <button class="btn btn-success btn-sm" onclick="completeAlert('${al.id}')">✔ Fatto</button>
+            <button class="btn btn-outline btn-sm" onclick="openEditAlertModal('${al.id}')" title="Modifica testo, data o orario">✏️ Modifica</button>
+            <button class="btn btn-outline btn-sm" onclick="downloadICS('${al.title.replace(/'/g,"")}', '${al.nextDate}', '${alTime}')">🔔 Sveglia</button>
+            <button class="btn btn-outline btn-sm" onclick="deleteAlert('${al.id}')">🗑️</button>
+          </td>
+        </tr>`;
+    }).join('');
+
+    const x1Due = state.x1Lots.filter(l => l.endDate <= today && l.val60 === 'In riposo').length;
+    dueCount += x1Due;
+
+    const banner = document.getElementById('alert-banner');
+    if (dueCount > 0) {
+      banner.style.display = 'flex';
+      document.getElementById('alert-banner-text').textContent = `⚠️ Hai ${dueCount} prove/scadenze attive per oggi!`;
+    } else {
+      banner.style.display = 'none';
+    }
+
+    document.getElementById('x1-tbody').innerHTML = state.x1Lots.map(l => {
+      const isDue = l.endDate <= today && l.val60 === 'In riposo';
+      return `
+        <tr>
+          <td><strong>${l.code}</strong></td>
+          <td>${l.qty} pz</td>
+          <td>${l.startDate}</td>
+          <td class="${isDue ? 'due-today' : 'due-ok'}">${l.endDate} ${isDue ? '⚠️ SCARICARE' : ''}</td>
+          <td>${l.val0} → <strong>${l.val60}</strong></td>
+          <td style="display:flex; gap:5px; flex-wrap:wrap;">
+            <button class="btn btn-sm" onclick="updateX1Final('${l.id}')">✍️ Esito 2 Mesi</button>
+            <button class="btn btn-outline btn-sm" onclick="downloadICS('Scarico Castelletto X1: ${l.code}', '${l.endDate}', '${defaultShiftTime}', 'Test dinamometro dopo 60gg')">🔔 Sveglia</button>
+            <button class="btn btn-outline btn-sm" onclick="deleteX1('${l.id}')">🗑️</button>
+          </td>
+        </tr>`;
+    }).join('');
+
+    document.getElementById('ps-desc').value = state.ps.desc || '';
+    document.getElementById('ps-causes').value = state.ps.causes || '';
+    document.getElementById('ps-data').value = state.ps.data || '';
+    document.getElementById('ps-actions').value = state.ps.actions || '';
+
+    renderSettings();
+  }
+
+  function renderSettings() {
+    document.getElementById('set-app-name').value = state.settings.appName;
+    document.getElementById('set-primary-color').value = state.settings.primaryColor;
+    document.getElementById('set-theme-mode').value = state.settings.themeMode;
+    document.getElementById('set-time-morning').value = state.settings.morningTime;
+    document.getElementById('set-time-afternoon').value = state.settings.afternoonTime;
+    document.getElementById('firebase-config-input').value = localStorage.getItem('cr_firebase_cfg') || '';
+
+    document.getElementById('projects-editor').innerHTML = state.projects.map((p, idx) => `
+      <div class="proj-row proj-edit-row">
+        <input type="color" class="p-color" value="${p.color}" />
+        <input type="text" class="p-name" value="${p.name}" style="flex:1; min-width:180px;" />
+        <button class="btn btn-outline btn-sm" onclick="removeProject(${idx})">✖</button>
+      </div>
+    `).join('');
+  }
+
+  document.getElementById('al-date').value = todayISO();
+  document.getElementById('al-time').value = getActiveShiftTime();
+  document.getElementById('x1-start').value = todayISO();
+  if ('serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js').catch(() => {});
+  initFirebase();
+  renderAll();
+</script>
+</body>
+</html>
