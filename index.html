@@ -752,5 +752,234 @@
     state.settings.appName = document.getElementById('set-app-name').value || 'Control Room';
     state.settings.primaryColor = document.getElementById('set-primary-color').value;
     state.settings.themeMode = document.getElementById('set-theme-mode').value;
-    state.settings.morningTime = document.getElementById
-    
+        state.settings.morningTime = document.getElementById('set-time-morning').value || '08:30';
+    state.settings.afternoonTime = document.getElementById('set-time-afternoon').value || '16:00';
+
+    document.querySelectorAll('.proj-edit-row').forEach((row, idx) => {
+      state.projects[idx].name = row.querySelector('.p-name').value || 'Progetto';
+      state.projects[idx].color = row.querySelector('.p-color').value;
+    });
+    document.getElementById('al-time').value = getActiveShiftTime();
+    saveState();
+    alert('Personalizzazioni salvate!');
+  }
+
+  function initFirebase() {
+    const raw = localStorage.getItem('cr_firebase_cfg');
+    if (!raw) return;
+    try {
+      const cfg = JSON.parse(raw);
+      if (!firebase.apps.length) firebase.initializeApp(cfg);
+      auth = firebase.auth();
+      auth.onAuthStateChanged((user) => {
+        if (user) {
+          document.getElementById('login-overlay').style.display = 'none';
+          startCloud();
+        } else {
+          stopCloud();
+          document.getElementById('login-overlay').style.display = 'flex';
+        }
+      });
+    } catch (e) {
+      console.error('Errore Firebase:', e);
+    }
+  }
+
+  function startCloud() {
+    db = firebase.firestore();
+    const badge = document.getElementById('sync-status');
+    badge.textContent = '☁️ Cloud Sincronizzato';
+    badge.classList.add('online');
+    unsubscribeCloud = db.collection('control_room').doc('main_data').onSnapshot((doc) => {
+      if (doc.exists) {
+        state = doc.data();
+        localStorage.setItem('cr_state_v1', JSON.stringify(state));
+        renderAll();
+      } else {
+        saveState();
+      }
+    }, (err) => { console.error('Cloud:', err); });
+  }
+
+  function stopCloud() {
+    if (unsubscribeCloud) { unsubscribeCloud(); unsubscribeCloud = null; }
+    db = null;
+    const badge = document.getElementById('sync-status');
+    if (badge) { badge.textContent = 'Locale (Offline Pronto)'; badge.classList.remove('online'); }
+  }
+
+  function doLogin() {
+    const email = document.getElementById('login-email').value.trim();
+    const pass = document.getElementById('login-pass').value;
+    const err = document.getElementById('login-error');
+    err.textContent = '';
+    if (!auth) return;
+    auth.signInWithEmailAndPassword(email, pass).catch(() => {
+      err.textContent = 'Email o password non corrette.';
+    });
+  }
+
+  function doLogout() {
+    if (auth) auth.signOut();
+  }
+
+  function saveFirebaseConfig() {
+    const raw = document.getElementById('firebase-config-input').value.trim();
+    try {
+      JSON.parse(raw);
+      localStorage.setItem('cr_firebase_cfg', raw);
+      initFirebase();
+      alert('Configurazione Firebase salvata! Effettua ora l\'accesso.');
+    } catch (e) {
+      alert('Formato JSON non valido. Controlla le parentesi graffe e le virgolette.');
+    }
+  }
+
+  function exportBackupJSON() {
+    const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = `Backup_ControlRoom_${todayISO()}.json`;
+    a.click();
+  }
+
+  function importBackupJSON(e) {
+    const file = e.target.files[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = (ev) => {
+      try {
+        state = JSON.parse(ev.target.result);
+        saveState();
+        alert('Backup importato con successo!');
+      } catch (err) { alert('File non valido'); }
+    };
+    reader.readAsText(file);
+  }
+
+  function renderAll() {
+    document.documentElement.style.setProperty('--primary', state.settings.primaryColor);
+    document.getElementById('meta-theme-color').content = state.settings.primaryColor;
+    document.body.classList.toggle('light-mode', state.settings.themeMode === 'light');
+    document.getElementById('app-title-display').textContent = state.settings.appName;
+    document.getElementById('btn-shift-morning').classList.toggle('active', state.settings.shift === 'morning');
+    document.getElementById('btn-shift-afternoon').classList.toggle('active', state.settings.shift === 'afternoon');
+    document.getElementById('active-shift-time-label').textContent = getActiveShiftTime();
+
+    const projOptions = state.projects.map(p => `<option value="${p.id}">${p.name}</option>`).join('');
+    document.getElementById('quick-project').innerHTML = projOptions;
+    document.getElementById('al-project').innerHTML = projOptions;
+    document.getElementById('edit-al-project').innerHTML = projOptions;
+
+    const filtersHTML = [`<span class="chip ${currentFilter === 'ALL' ? 'active' : ''}" onclick="currentFilter='ALL';renderAll()">Tutti (${state.tasks.length})</span>`]
+      .concat(state.projects.map(p => {
+        const count = state.tasks.filter(t => t.projectId === p.id).length;
+        return `<span class="chip ${currentFilter === p.id ? 'active' : ''}" style="border-left:4px solid ${p.color}" onclick="currentFilter='${p.id}';renderAll()">${p.name} (${count})</span>`;
+      })).join('');
+    document.getElementById('project-filters').innerHTML = filtersHTML;
+
+    const statuses = ['todo', 'doing', 'test', 'done'];
+    statuses.forEach(st => {
+      const items = state.tasks.filter(t => t.status === st && (currentFilter === 'ALL' || t.projectId === currentFilter));
+      document.getElementById('cnt-' + st).textContent = items.length;
+      document.getElementById('col-' + st).innerHTML = items.map(t => {
+        const proj = state.projects.find(p => p.id === t.projectId) || { name: 'Altro', color: '#64748b' };
+        return `
+          <div class="task-card" style="border-left-color:${proj.color}">
+            <div class="task-meta">
+              <span class="tag" style="background:${proj.color}">${proj.name}</span>
+              <span class="tag tag-site">${t.site}</span>
+            </div>
+            <div class="task-title">${t.title}</div>
+            ${t.desc ? `<div class="task-desc">${t.desc}</div>` : ''}
+            <div class="task-actions">
+              <select onchange="moveTask('${t.id}', this.value)">
+                <option value="todo" ${t.status==='todo'?'selected':''}>📥 Da fare</option>
+                <option value="doing" ${t.status==='doing'?'selected':''}>⚙️ In corso</option>
+                <option value="test" ${t.status==='test'?'selected':''}>🧪 In test</option>
+                <option value="done" ${t.status==='done'?'selected':''}>✅ Fatto</option>
+              </select>
+              <button class="btn btn-outline btn-sm" onclick="deleteTask('${t.id}')">🗑️</button>
+            </div>
+          </div>`;
+      }).join('');
+    });
+
+    const today = todayISO();
+    const defaultShiftTime = getActiveShiftTime();
+    let dueCount = 0;
+    const freqMap = {
+      daily: 'Ogni giorno',
+      weekly: 'Settimanale',
+      monthly: 'Mensile',
+      bimonthly: 'Ogni 2 mesi',
+      once: 'Singola'
+    };
+
+    document.getElementById('alerts-tbody').innerHTML = state.alerts.map(al => {
+      const proj = state.projects.find(p => p.id === al.projectId) || { name: 'Generale', color: '#64748b' };
+      const isDue = al.nextDate <= today;
+      const alTime = al.time || defaultShiftTime;
+      if (isDue) dueCount++;
+      return `
+        <tr>
+          <td><strong>${al.title}</strong></td>
+          <td><span class="tag" style="background:${proj.color}">${proj.name}</span></td>
+          <td>${freqMap[al.freq] || al.freq}</td>
+          <td class="${isDue ? 'due-today' : 'due-ok'}">
+            ${al.nextDate} <span class="time-badge">⏰ ${alTime}</span> ${isDue ? '🔔' : ''}
+          </td>
+          <td style="display:flex; gap:5px; flex-wrap:wrap;">
+            ${isDue ? `<button class="btn btn-success btn-sm" onclick="completeAlert('${al.id}')">✔ Fatto</button>` : `<span style="font-size:0.78rem; color:var(--text-muted); align-self:center;">Programmato</span>`}
+            <button class="btn btn-outline btn-sm" onclick="openEditAlertModal('${al.id}')" title="Modifica testo, data o orario">✏️</button>
+            <button class="btn btn-outline btn-sm" onclick="deleteAlert('${al.id}')">🗑️</button>
+          </td>
+        </tr>`;
+    }).join('');
+
+    const bellBadge = document.getElementById('bell-badge');
+    bellBadge.textContent = dueCount;
+    bellBadge.classList.toggle('has-due', dueCount > 0);
+
+    document.getElementById('ps-desc').value = state.ps.desc || '';
+    document.getElementById('ps-causes').value = state.ps.causes || '';
+    document.getElementById('ps-data').value = state.ps.data || '';
+    document.getElementById('ps-actions').value = state.ps.actions || '';
+
+    renderSettings();
+  }
+
+  function renderSettings() {
+    document.getElementById('set-app-name').value = state.settings.appName;
+    document.getElementById('set-primary-color').value = state.settings.primaryColor;
+    document.getElementById('set-theme-mode').value = state.settings.themeMode;
+    document.getElementById('set-time-morning').value = state.settings.morningTime;
+    document.getElementById('set-time-afternoon').value = state.settings.afternoonTime;
+    document.getElementById('firebase-config-input').value = localStorage.getItem('cr_firebase_cfg') || '';
+
+    document.getElementById('projects-editor').innerHTML = state.projects.map((p, idx) => `
+      <div class="proj-row proj-edit-row">
+        <input type="color" class="p-color" value="${p.color}" />
+        <input type="text" class="p-name" value="${p.name}" style="flex:1; min-width:180px;" />
+        <button class="btn btn-outline btn-sm" onclick="removeProject(${idx})">✖</button>
+      </div>
+    `).join('');
+  }
+
+  setInterval(() => {
+    const currentDay = todayISO();
+    if (currentDay !== lastCheckedDay) {
+      lastCheckedDay = currentDay;
+      document.getElementById('al-date').value = currentDay;
+      renderAll();
+    }
+  }, 60000);
+
+  document.getElementById('al-date').value = todayISO();
+  document.getElementById('al-time').value = getActiveShiftTime();
+  if ('serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js').catch(() => {});
+  initFirebase();
+  renderAll();
+</script>
+</body>
+</html>
