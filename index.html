@@ -77,6 +77,7 @@
     }
     .shift-btn.active { background: var(--primary); color: #fff; }
 
+    /* Campanella Notifiche Discreta */
     .bell-btn {
       position: relative;
       background: var(--bg);
@@ -118,9 +119,8 @@
       border-radius: var(--radius);
       border: 1px solid var(--border);
       flex-wrap: wrap;
-      align-items: center;
     }
-    .quick-inbox input[type="text"], .quick-inbox input[type="date"], .quick-inbox input[type="time"], .quick-inbox select {
+    .quick-inbox input, .quick-inbox select {
       background: var(--bg);
       border: 1px solid var(--border);
       color: var(--text);
@@ -128,27 +128,7 @@
       border-radius: 8px;
       font-size: 0.9rem;
     }
-    .quick-inbox input[type="text"] { flex: 1; min-width: 190px; }
-
-    .quick-alert-toggle {
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
-      cursor: pointer;
-      padding: 9px 12px;
-      border: 1px solid var(--border);
-      border-radius: 8px;
-      background: var(--bg);
-      font-size: 0.88rem;
-      font-weight: 600;
-      user-select: none;
-    }
-    .quick-alert-toggle input[type="checkbox"] {
-      width: 16px;
-      height: 16px;
-      accent-color: var(--primary);
-      cursor: pointer;
-    }
+    .quick-inbox input { flex: 1; min-width: 180px; }
 
     .btn {
       background: var(--primary);
@@ -287,6 +267,7 @@
     .proj-row { display: flex; gap: 8px; align-items: center; margin-bottom: 8px; flex-wrap: wrap; }
     .proj-row input[type="color"] { width: 42px; height: 38px; padding: 2px; cursor: pointer; }
 
+    /* Modal Modifica Promemoria */
     .modal-backdrop {
       display: none;
       position: fixed;
@@ -350,7 +331,7 @@
 
 <div class="container">
   <div class="quick-inbox">
-    <input type="text" id="quick-text" oninput="autoDetectQuickTime(this.value)" placeholder="⚡ Nota veloce (es. Chiamare Tizio ore 10:00)..." onkeydown="if(event.key==='Enter') addQuickTask()" />
+    <input type="text" id="quick-text" placeholder="⚡ Idee / Richieste al volo..." onkeydown="if(event.key==='Enter') addQuickTask()" />
     <select id="quick-project"></select>
     <select id="quick-site">
       <option value="Tutte le sedi">Tutte le sedi</option>
@@ -359,15 +340,15 @@
       <option value="USA - Chattanooga">USA - Chattanooga</option>
       <option value="BUL - Bulgaria">BUL - Bulgaria</option>
     </select>
-    <label class="quick-alert-toggle">
-      <input type="checkbox" id="quick-is-alert" onchange="toggleQuickAlertFields()" />
-      <span>🔔 Promemoria</span>
-    </label>
-    <span id="quick-alert-fields" style="display:none; align-items:center; gap:6px; flex-wrap:wrap;">
-      <input type="date" id="quick-al-date" />
-      <input type="time" id="quick-al-time" />
-    </span>
-    <button class="btn" onclick="addQuickTask()">+ Aggiungi</button>
+        <label style="display:inline-flex; align-items:center; gap:6px; cursor:pointer; padding:6px 10px; border:1px solid var(--border); border-radius:8px; font-size:0.88rem; user-select:none;">
+        <input type="checkbox" id="quick-is-alert" onchange="toggleQuickAlertFields()" />
+        <span>🔔 Promemoria</span>
+      </label>
+      <span id="quick-alert-fields" style="display:none; align-items:center; gap:6px; flex-wrap:wrap;">
+        <input type="date" id="quick-al-date" />
+        <input type="time" id="quick-al-time" />
+      </span>
+      <button class="btn" onclick="addQuickTask()">+ Aggiungi</button>
   </div>
 
   <div class="nav-tabs">
@@ -530,4 +511,10 @@
       </p>
       <div class="form-group" style="margin-bottom:10px;">
         <label>Codice firebaseConfig (JSON)</label>
-        <textarea id="firebase-config-input" placeholder='{"apiKey": "...", "authDomain": "...", "projectId": "...
+        <textarea id="firebase-config-input" placeholder='{"apiKey": "...", "authDomain": "...", "projectId": "..."}'></textarea>
+      </div>
+      <div style="display:flex; gap:8px; flex-wrap:wrap;">
+        <button class="btn" onclick="saveFirebaseConfig()">🔗 Connetti Cloud</button>
+        <button class="btn btn-outline" onclick="doLogout()">🚪 Esci</button>
+        <button class="btn btn-outline" onclick="exportBackupJSON()">⬇️ Esporta Backup JSON</button>
+        <label class="btn btn-outline" style="curso
