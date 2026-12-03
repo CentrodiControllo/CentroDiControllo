@@ -340,7 +340,15 @@
       <option value="USA - Chattanooga">USA - Chattanooga</option>
       <option value="BUL - Bulgaria">BUL - Bulgaria</option>
     </select>
-    <button class="btn" onclick="addQuickTask()">+ Aggiungi</button>
+        <label style="display:inline-flex; align-items:center; gap:6px; cursor:pointer; padding:6px 10px; border:1px solid var(--border); border-radius:8px; font-size:0.88rem; user-select:none;">
+        <input type="checkbox" id="quick-is-alert" onchange="toggleQuickAlertFields()" />
+        <span>🔔 Promemoria</span>
+      </label>
+      <span id="quick-alert-fields" style="display:none; align-items:center; gap:6px; flex-wrap:wrap;">
+        <input type="date" id="quick-al-date" />
+        <input type="time" id="quick-al-time" />
+      </span>
+      <button class="btn" onclick="addQuickTask()">+ Aggiungi</button>
   </div>
 
   <div class="nav-tabs">
