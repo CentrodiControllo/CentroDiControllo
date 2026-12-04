@@ -522,6 +522,22 @@
         </label>
       </div>
     </div>
+
+    <div class="card">
+      <h3>💬 Avvisi su Microsoft Teams (Power Automate)</h3>
+      <p style="font-size:0.82rem; color:var(--text-muted); margin-bottom:10px;">
+        Incolla qui l'indirizzo del flusso di Power Automate. Resta salvato solo su questo dispositivo (non va nel cloud). Premi "Invia prova" per controllare che il messaggio arrivi su Teams.
+      </p>
+      <div class="form-group" style="margin-bottom:10px;">
+        <label>URL Webhook Microsoft Teams (Power Automate)</label>
+        <input type="text" id="teams-webhook-input" placeholder="https://prod-...logic.azure.com/workflows/..." autocomplete="off" />
+      </div>
+      <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
+        <button class="btn" onclick="saveTeamsWebhook()">💾 Salva</button>
+        <button class="btn btn-outline" onclick="sendTeamsTest()">📨 Invia prova</button>
+        <span id="teams-status" style="font-size:0.82rem; color:var(--text-muted);"></span>
+      </div>
+    </div>
   </section>
 </div>
 
@@ -870,6 +886,37 @@
     }
   }
 
+  /* ---- Teams (Power Automate): l'URL resta nel dispositivo, non va nel cloud ---- */
+  function saveTeamsWebhook() {
+    const url = document.getElementById('teams-webhook-input').value.trim();
+    const st = document.getElementById('teams-status');
+    if (url && !/^https:\/\//i.test(url)) { st.textContent = '⚠️ L\'indirizzo deve iniziare con https://'; return; }
+    if (url) localStorage.setItem('cr_teams_webhook', url); else localStorage.removeItem('cr_teams_webhook');
+    st.textContent = url ? '✅ Salvato su questo dispositivo' : 'Indirizzo rimosso';
+  }
+
+  function sendTeamsMessage(testo) {
+    const url = localStorage.getItem('cr_teams_webhook');
+    if (!url) return Promise.reject(new Error('manca-url'));
+    /* no-cors + text/plain: il browser non chiede il permesso preventivo; non si può leggere la risposta */
+    return fetch(url, {
+      method: 'POST',
+      mode: 'no-cors',
+      headers: { 'Content-Type': 'text/plain;charset=UTF-8' },
+      body: JSON.stringify({ text: testo, title: 'Control Room Qualità', when: new Date().toISOString() })
+    });
+  }
+
+  function sendTeamsTest() {
+    const st = document.getElementById('teams-status');
+    saveTeamsWebhook();
+    if (!localStorage.getItem('cr_teams_webhook')) { st.textContent = '⚠️ Prima incolla e salva l\'indirizzo'; return; }
+    st.textContent = 'Invio in corso...';
+    sendTeamsMessage('Prova da Control Room Qualità: ' + new Date().toLocaleString('it-IT'))
+      .then(() => { st.textContent = '📨 Inviato. Controlla Teams: se non arriva, il flusso non ha accettato il messaggio.'; })
+      .catch(() => { st.textContent = '❌ Invio non riuscito (rete o indirizzo sbagliato)'; });
+  }
+
   function exportBackupJSON() {
     const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
     const a = document.createElement('a');
@@ -991,6 +1038,7 @@
     document.getElementById('set-time-morning').value = state.settings.morningTime;
     document.getElementById('set-time-afternoon').value = state.settings.afternoonTime;
     document.getElementById('firebase-config-input').value = localStorage.getItem('cr_firebase_cfg') || '';
+    document.getElementById('teams-webhook-input').value = localStorage.getItem('cr_teams_webhook') || '';
 
     document.getElementById('projects-editor').innerHTML = state.projects.map((p, idx) => `
       <div class="proj-row proj-edit-row">
