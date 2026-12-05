@@ -789,11 +789,66 @@
     });
   }
 
+  /* ---- Salvataggio sul cloud con controllo di conflitto ----
+     Ogni salvataggio scrive anche un numero di versione (rev). Prima di scrivere si controlla che nessun altro
+     dispositivo abbia salvato nel frattempo: se e' successo, NON si sovrascrive. Si carica la versione piu' recente
+     e la tua copia viene scaricata in un file, cosi' non perdi niente. */
+  let cloudRev = 0;          // versione del cloud che questo dispositivo ha visto per ultima
+  let cloudDirty = false;    // true se un salvataggio non e' riuscito (es. senza rete) e va ripetuto
+  let cloudQueue = Promise.resolve();
+
+  function saveLocalCopy(copy) {
+    try {
+      const blob = new Blob([JSON.stringify(copy, null, 2)], { type: 'application/json' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = `ToDoApp_modifiche_non_salvate_${todayISO()}.json`;
+      a.click();
+    } catch (e) { console.error(e); }
+    localStorage.setItem('cr_state_conflitto', JSON.stringify(copy));
+  }
+
+  function queueCloudWrite() {
+    cloudQueue = cloudQueue.then(cloudWrite).catch(console.error);
+  }
+
+  async function cloudWrite() {
+    if (!db) return;
+    const ref = db.collection('control_room').doc('main_data');
+    const mine = JSON.parse(JSON.stringify(state));
+    try {
+      const res = await db.runTransaction(async (tx) => {
+        const snap = await tx.get(ref);
+        const remoteRev = snap.exists ? (snap.data().rev || 0) : 0;
+        if (snap.exists && remoteRev !== cloudRev) return { conflict: true, remote: snap.data() };
+        mine.rev = remoteRev + 1;
+        tx.set(ref, mine);
+        return { rev: mine.rev };
+      });
+      if (res.conflict) {
+        cloudDirty = false;
+        saveLocalCopy(mine);
+        state = res.remote;
+        cloudRev = res.remote.rev || 0;
+        localStorage.setItem('cr_state_v1', JSON.stringify(state));
+        renderAll();
+        alert('Un altro dispositivo ha salvato delle modifiche mentre lavoravi qui.\n\nHo caricato la versione più recente. La tua versione è stata scaricata in un file (ToDoApp_modifiche_non_salvate): se manca qualcosa, riapri il file e rimettilo.');
+      } else {
+        cloudDirty = false;
+        cloudRev = res.rev;
+        state.rev = res.rev;
+        localStorage.setItem('cr_state_v1', JSON.stringify(state));
+      }
+    } catch (e) {
+      cloudDirty = true;
+      console.error('Salvataggio cloud non riuscito:', e);
+    }
+  }
+  window.addEventListener('online', () => { if (cloudDirty) queueCloudWrite(); });
+
   function saveState(skipCloud = false) {
     localStorage.setItem('cr_state_v1', JSON.stringify(state));
-    if (!skipCloud && db) {
-      db.collection('control_room').doc('main_data').set(state).catch(console.error);
-    }
+    if (!skipCloud && db) queueCloudWrite();
     renderAll();
   }
 
@@ -1011,10 +1066,15 @@
     badge.classList.add('online');
     unsubscribeCloud = db.collection('control_room').doc('main_data').onSnapshot((doc) => {
       if (doc.exists) {
-        state = doc.data();
+        const remote = doc.data(), remoteRev = remote.rev || 0;
+        if (cloudDirty && remoteRev === cloudRev) { queueCloudWrite(); return; }   // nessuno ha cambiato: tengo le mie modifiche e riprovo
+        if (cloudDirty) { saveLocalCopy(state); cloudDirty = false; }              // qualcuno ha cambiato: salvo la mia copia in un file
+        state = remote;
+        cloudRev = remoteRev;
         localStorage.setItem('cr_state_v1', JSON.stringify(state));
         renderAll();
       } else {
+        cloudRev = 0;
         saveState();
       }
     }, (err) => { console.error('Cloud:', err); });
@@ -1026,6 +1086,7 @@
     linkedListener = null;
     linkedTasks = new Map();
     linkedConnection = '';
+    cloudRev = 0; cloudDirty = false;
     if (currentFilter === linkedProject) currentFilter = 'ALL';
     renderBoard();
     db = null;
