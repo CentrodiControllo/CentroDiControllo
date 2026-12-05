@@ -420,6 +420,7 @@
 
   <!-- 1. KANBAN -->
   <section id="tab-kanban" class="view-section active">
+    <p id="linked-actions-status" role="status" hidden></p>
     <div class="filters" id="project-filters"></div>
     <div class="kanban-grid">
       <div class="kanban-col">
@@ -695,6 +696,95 @@
   let unsubscribeCloud = null;
   let lastCheckedDay = todayISO();
 
+
+  const linkedKind = 'ps_corrective_action_v1';
+  const linkedProject = 'ps_linked_actions';
+  let linkedTasks = new Map();
+  let linkedListener = null;
+  let linkedConnection = '';
+  const linkedPending = new Set();
+
+  function taskText(value) {
+    return String(value ?? '').replace(/[&<>"']/g, ch => ({
+      '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;'
+    }[ch]));
+  }
+
+  function linkedRef(id) { return db.collection('control_room').doc(id); }
+
+  function watchLinkedTasks() {
+    linkedListener?.();
+    linkedConnection = 'Caricamento delle azioni da ProblemSolvingApp…';
+    linkedListener = db.collection('control_room').where('kind','==',linkedKind).onSnapshot({includeMetadataChanges:true}, snapshot => {
+      if (snapshot.metadata.fromCache) return;
+      linkedTasks = new Map(snapshot.docs
+        .filter(doc => /^ps_action_[0-9a-f-]{36}_[0-9a-f-]{36}$/i.test(doc.id) && !doc.data().archived)
+        .map(doc => [doc.id,doc.data()]));
+      linkedConnection = '';
+      renderBoard();
+    }, () => {
+      linkedConnection = 'Azioni da ProblemSolvingApp non disponibili. Verifica la connessione e l’account Firebase.';
+      renderBoard();
+    });
+  }
+
+  async function mutateLinked(id, update) {
+    if (!db || !auth?.currentUser) throw Error('Accedi a Firebase per aggiornare l’azione.');
+    const ref = linkedRef(id);
+    return db.runTransaction(async transaction => {
+      const snapshot = await transaction.get(ref);
+      const old = snapshot.exists ? snapshot.data() : null;
+      if (!old || old.kind !== linkedKind || old.archived) throw Error('Questa scheda non è più collegata.');
+      return update(transaction,ref,old);
+    });
+  }
+
+  async function linkedOperation(id, perform) {
+    if (linkedPending.has(id)) return;
+    linkedPending.add(id);
+    renderBoard();
+    try { await perform(); }
+    catch (error) { alert(error.message || 'Aggiornamento non riuscito.'); }
+    finally { linkedPending.delete(id); renderBoard(); }
+  }
+
+  async function remindLinkedOnTeams(id) {
+    const item = linkedTasks.get(id);
+    const webhook = localStorage.getItem('cr_teams_webhook');
+    if (!item || !/^\d{4}-\d{2}-\d{2}$/.test(item.date || '') || item.status === 'done') return;
+    if (!webhook) return alert('Configura l’indirizzo Power Automate nelle impostazioni di ToDoApp.');
+    if (item.reminders?.[item.date]) return;
+    const time = prompt('Orario del promemoria Teams (HH:MM)', getActiveShiftTime());
+    if (time === null) return;
+    if (!/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(time)) return alert('Inserisci un orario valido.');
+    const when = new Date(item.date+'T'+time+':00');
+    if (!Number.isFinite(when.getTime()) || when.getTime() <= Date.now()) return alert('Il promemoria deve essere nel futuro.');
+    if (!confirm('Programmare su Teams un promemoria con il titolo e la scadenza dell’azione?')) return;
+    const date = item.date;
+    const field = 'reminders.'+date;
+    await linkedOperation(id, async () => {
+      const title = await mutateLinked(id,(tx,ref,old) => {
+        if (old.date !== date || old.status === 'done') throw Error('L’azione è cambiata. Verifica titolo e scadenza e riprova.');
+        if (old.reminders?.[date]) throw Error('Un promemoria è già registrato per questa scadenza.');
+        tx.update(ref,{[field]:{state:'sending',time}});
+        return old.title;
+      });
+      try {
+        const response = await fetch(webhook, {
+          method:'POST',
+          headers:{'Content-Type':'application/json'},
+          body:JSON.stringify({titolo:title,quando:when.toISOString(),progetto:'ProblemSolvingApp',freq:'once'})
+        });
+        if (!response.ok) throw Error('Invio non confermato.');
+      } catch {
+        await linkedRef(id).update({[field]:{state:'uncertain',time}}).catch(() => {});
+        throw Error('Invio a Teams non confermato. Controlla il flusso Power Automate prima di programmarne un altro.');
+      }
+      await linkedRef(id).update({[field]:{state:'sent',time}});
+      alert('Promemoria programmato su Teams.');
+    });
+  }
+
   function saveState(skipCloud = false) {
     localStorage.setItem('cr_state_v1', JSON.stringify(state));
     if (!skipCloud && db) {
@@ -764,12 +854,19 @@
   }
 
   function moveTask(id, newStatus) {
+    if (linkedTasks.has(id)) {
+      if (!['todo','doing','test','done'].includes(newStatus)) return;
+      return linkedOperation(id, () => mutateLinked(id,(tx,ref) => tx.update(ref,{status:newStatus})));
+    }
     const t = state.tasks.find(x => x.id === id);
     if (t) { t.status = newStatus; saveState(); }
   }
 
   function deleteTask(id) {
-    if (!confirm('Eliminare questa scheda?')) return;
+    if (!confirm(linkedTasks.has(id) ? 'Rimuovere la scheda da ToDoApp? L’azione resta nel fascicolo.' : 'Eliminare questa scheda?')) return;
+    if (linkedTasks.has(id)) {
+      return linkedOperation(id, () => mutateLinked(id,(tx,ref) => tx.update(ref,{archived:true})));
+    }
     state.tasks = state.tasks.filter(x => x.id !== id);
     saveState();
   }
@@ -902,7 +999,9 @@
   }
 
   function startCloud() {
+    if (unsubscribeCloud) unsubscribeCloud();
     db = firebase.firestore();
+    watchLinkedTasks();
     const badge = document.getElementById('sync-status');
     badge.textContent = '☁️ Cloud Sincronizzato';
     badge.classList.add('online');
@@ -919,6 +1018,12 @@
 
   function stopCloud() {
     if (unsubscribeCloud) { unsubscribeCloud(); unsubscribeCloud = null; }
+    linkedListener?.();
+    linkedListener = null;
+    linkedTasks = new Map();
+    linkedConnection = '';
+    if (currentFilter === linkedProject) currentFilter = 'ALL';
+    renderBoard();
     db = null;
     const badge = document.getElementById('sync-status');
     if (badge) { badge.textContent = 'Locale (Offline Pronto)'; badge.classList.remove('online'); }
@@ -1023,6 +1128,63 @@
     reader.readAsText(file);
   }
 
+  function renderBoard() {
+    const linked = [...linkedTasks].map(([id,action]) => ({
+      id, projectId:linkedProject, site:'Azione correttiva', status:action.status,
+      title:action.title, desc:action.caseTitle, owner:action.owner, date:action.date,
+      reminder:action.reminders?.[action.date], linked:true
+    }));
+    const tasks = [...state.tasks,...linked];
+    const linkedStatus = document.getElementById('linked-actions-status');
+    linkedStatus.hidden = !linkedConnection;
+    linkedStatus.textContent = linkedConnection;
+    if (currentFilter === linkedProject && !linked.length) currentFilter = 'ALL';
+    const filtersHTML = [`<span class="chip ${currentFilter === 'ALL' ? 'active' : ''}" onclick="currentFilter='ALL';renderAll()">Tutti (${tasks.length})</span>`]
+      .concat(state.projects.map(p => {
+        const count = state.tasks.filter(t => t.projectId === p.id).length;
+        return `<span class="chip ${currentFilter === p.id ? 'active' : ''}" style="border-left:4px solid ${p.color}" onclick="currentFilter='${p.id}';renderAll()">${p.name} (${count})</span>`;
+      })).concat(linked.length ? ['<span class="chip '+(currentFilter === linkedProject ? 'active' : '')+'" onclick="currentFilter=\'ps_linked_actions\';renderBoard()">ProblemSolvingApp ('+linked.length+')</span>'] : []).join('');
+    document.getElementById('project-filters').innerHTML = filtersHTML;
+
+    const statuses = ['todo', 'doing', 'test', 'done'];
+    statuses.forEach(st => {
+      const items = tasks.filter(t => t.status === st && (currentFilter === 'ALL' || t.projectId === currentFilter));
+      document.getElementById('cnt-' + st).textContent = items.length;
+      document.getElementById('col-' + st).innerHTML = items.map(t => {
+        const proj = t.linked ? {name:'ProblemSolvingApp',color:'#22707a'}
+          : state.projects.find(p => p.id === t.projectId) || {name:'Altro',color:'#64748b'};
+        const pending = linkedPending.has(t.id);
+        const reminderMessage = {sent:'Promemoria Teams programmato',sending:'Invio Teams da verificare',uncertain:'Invio Teams da verificare'}[t.reminder?.state];
+        const canRemind = t.linked && !pending && !t.reminder &&
+          /^\d{4}-\d{2}-\d{2}$/.test(t.date || '') && t.date >= todayISO() && t.status !== 'done';
+        return `
+          <div class="task-card" style="border-left-color:${proj.color}">
+            <div class="task-meta">
+              <span class="tag" style="background:${proj.color}">${proj.name}</span>
+              <span class="tag tag-site">${taskText(t.site)}</span>
+            </div>
+            <div class="task-title">${taskText(t.title)}</div>
+            ${t.desc ? `<div class="task-desc">${taskText(t.desc)}</div>` : ''}
+            ${t.linked ? '<div class="task-desc">'+
+              (t.owner ? 'Responsabile: '+taskText(t.owner)+'<br>' : '')+
+              (t.date ? 'Scadenza: '+taskText(t.date)+'<br>' : '')+
+              (reminderMessage || '')+'</div>' : ''}
+            <div class="task-actions">
+              <select ${pending?'disabled':''} onchange="moveTask('${t.id}', this.value)">
+                <option value="todo" ${t.status==='todo'?'selected':''}>📥 Da fare</option>
+                <option value="doing" ${t.status==='doing'?'selected':''}>⚙️ In corso</option>
+                <option value="test" ${t.status==='test'?'selected':''}>🧪 In test</option>
+                <option value="done" ${t.status==='done'?'selected':''}>✅ Fatto</option>
+              </select>
+              <button class="btn btn-outline btn-sm" ${pending?'disabled':''} onclick="deleteTask('${t.id}')">🗑️</button>
+              ${canRemind ? `<button class="btn btn-outline btn-sm" onclick="remindLinkedOnTeams('${t.id}')">Promemoria Teams</button>` : ''}
+            </div>
+          </div>`;
+      }).join('');
+    });
+
+  }
+
   function renderAll() {
     document.documentElement.style.setProperty('--primary', state.settings.primaryColor);
     document.getElementById('meta-theme-color').content = state.settings.primaryColor;
@@ -1037,39 +1199,7 @@
     document.getElementById('al-project').innerHTML = projOptions;
     document.getElementById('edit-al-project').innerHTML = projOptions;
 
-    const filtersHTML = [`<span class="chip ${currentFilter === 'ALL' ? 'active' : ''}" onclick="currentFilter='ALL';renderAll()">Tutti (${state.tasks.length})</span>`]
-      .concat(state.projects.map(p => {
-        const count = state.tasks.filter(t => t.projectId === p.id).length;
-        return `<span class="chip ${currentFilter === p.id ? 'active' : ''}" style="border-left:4px solid ${p.color}" onclick="currentFilter='${p.id}';renderAll()">${p.name} (${count})</span>`;
-      })).join('');
-    document.getElementById('project-filters').innerHTML = filtersHTML;
-
-    const statuses = ['todo', 'doing', 'test', 'done'];
-    statuses.forEach(st => {
-      const items = state.tasks.filter(t => t.status === st && (currentFilter === 'ALL' || t.projectId === currentFilter));
-      document.getElementById('cnt-' + st).textContent = items.length;
-      document.getElementById('col-' + st).innerHTML = items.map(t => {
-        const proj = state.projects.find(p => p.id === t.projectId) || { name: 'Altro', color: '#64748b' };
-        return `
-          <div class="task-card" style="border-left-color:${proj.color}">
-            <div class="task-meta">
-              <span class="tag" style="background:${proj.color}">${proj.name}</span>
-              <span class="tag tag-site">${t.site}</span>
-            </div>
-            <div class="task-title">${t.title}</div>
-            ${t.desc ? `<div class="task-desc">${t.desc}</div>` : ''}
-            <div class="task-actions">
-              <select onchange="moveTask('${t.id}', this.value)">
-                <option value="todo" ${t.status==='todo'?'selected':''}>📥 Da fare</option>
-                <option value="doing" ${t.status==='doing'?'selected':''}>⚙️ In corso</option>
-                <option value="test" ${t.status==='test'?'selected':''}>🧪 In test</option>
-                <option value="done" ${t.status==='done'?'selected':''}>✅ Fatto</option>
-              </select>
-              <button class="btn btn-outline btn-sm" onclick="deleteTask('${t.id}')">🗑️</button>
-            </div>
-          </div>`;
-      }).join('');
-    });
+    renderBoard();
 
     const today = todayISO();
     const defaultShiftTime = getActiveShiftTime();
